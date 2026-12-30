@@ -1,0 +1,203 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Playlist tracker</title>
+<meta name="description" content="Continue your YouTube playlists at the exact second you stopped.">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="referrer" content="strict-origin-when-cross-origin">
+<meta name="theme-color" content="#0c0e10">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="icon-192.png">
+<link rel="apple-touch-icon" href="icon-192.png">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Figtree:wght@400;500;600&family=Newsreader:opsz,wght@6..72,400;6..72,500&display=swap">
+<style>
+:root{--bg:#0c0e10;--card:#15181b;--line:#282d31;--ink:#e9e6df;--soft:#969da1;--moon:#dedbd2}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);color-scheme:dark;font:400 16px/1.5 Figtree,system-ui,sans-serif;overflow-x:clip;-webkit-font-smoothing:antialiased}
+button,input,.btn{font:inherit;color:inherit}
+button,.btn{border:1px solid var(--line);border-radius:999px;background:none;min-height:48px;padding:10px 18px;cursor:pointer;font-weight:500;text-decoration:none;text-align:center;transition:background .2s,border-color .2s}
+@media(hover:hover){button:hover,.btn:hover{background:#1b1f22;border-color:#3b4246}}
+:focus-visible{outline:2px solid var(--moon);outline-offset:3px}
+main{position:relative;max-width:640px;margin:auto;padding:0 18px calc(64px + env(safe-area-inset-bottom))}
+h1,h2,p{margin:0}h1,h2{font-family:Newsreader,Georgia,serif;font-weight:400;letter-spacing:-.01em}[hidden]{display:none!important}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+header{position:relative}header::after{content:"";position:absolute;inset:auto 0 -1px;height:90px;background:linear-gradient(#0c0e1000,#0c0e10 88%)}header svg{display:block;width:100%;height:clamp(150px,24vh,230px)}
+#player{position:relative;margin-top:-44px;aspect-ratio:16/9;min-height:202px;width:100%;background:#000;border-radius:16px;overflow:hidden;border:1px solid var(--line);box-shadow:0 18px 60px #0009}
+#player iframe,#yt{position:absolute;inset:0;width:100%;height:100%;border:0}
+#err{margin-top:12px;padding:12px 16px;border:1px solid #5a5140;border-radius:14px;background:#1b1914;font-size:15px}
+#who{color:#b9bfc0;font-size:15px;margin-top:20px}h1{font-size:clamp(26px,7.4vw,36px);line-height:1.12;margin:4px 0 14px;text-wrap:balance}
+#where{color:var(--soft);font-size:15px;font-variant-numeric:tabular-nums}
+.bar{height:2px;background:var(--line);margin:0 0 10px}.bar i{display:block;height:100%;background:var(--moon)}
+.row{display:flex;gap:10px;margin-top:12px}.row>*{flex:1;font-size:15px;padding-inline:10px}
+#backup{margin-top:20px}#backup .btn{display:flex;align-items:center;justify-content:center;gap:9px}#backup svg{flex:none}
+#ask{background:var(--card);border:1px solid var(--line);border-radius:22px;padding:22px 20px 18px;margin-top:20px}#ask h2{font-size:27px;line-height:1.1}
+#ask #ok{background:var(--moon);border-color:var(--moon);color:#0c0e10;width:100%;min-height:58px;margin-top:12px;font-size:17px;font-weight:600}#nope{border-color:transparent;color:var(--soft)}
+#guess{margin:10px 0 18px;color:#c3c8c8;font-variant-numeric:tabular-nums}
+#lists{margin-top:34px}#lists h2{font-size:26px;margin-bottom:8px}
+.pl{display:block;width:100%;text-align:start;padding:17px 0 0;border:0;border-top:1px solid var(--line);border-radius:0;font-family:Newsreader,Georgia,serif;font-size:20px;font-weight:400;line-height:1.3;color:#b9bfc0}.pl:hover{background:none!important;color:var(--ink)}
+.pl[aria-pressed=true]{color:var(--ink)}
+.pl span{display:block;font:400 14px/1.5 Figtree,system-ui,sans-serif;color:var(--soft);padding-bottom:16px;font-variant-numeric:tabular-nums}.pl .bar{margin:0;background:none}
+.pl[aria-pressed=true] span::before{content:"";display:inline-block;width:7px;height:7px;border-radius:50%;background:var(--moon);margin-right:9px;box-shadow:0 0 10px #dedbd2aa;vertical-align:1px}
+details{border-top:1px solid var(--line);margin-top:24px}summary{cursor:pointer;min-height:56px;padding:16px 0;font-weight:500;list-style:none}summary::-webkit-details-marker{display:none}summary::after{content:"+";float:right;font-size:22px;line-height:1;color:var(--soft)}details[open]>summary::after{content:"\2212"}
+#lists details{margin-top:0;border-bottom:1px solid var(--line)}
+#done{width:100%;margin:0 0 12px}
+#epl{max-height:420px;overflow-y:auto;border-top:1px solid var(--line)}
+#epl button{display:flex;gap:14px;align-items:baseline;width:100%;text-align:start;border:0;border-radius:0;padding:12px 2px;font-weight:400;color:#b9bfc0}#epl button b{flex:1;font-weight:inherit}#epl small{color:var(--soft);font-size:13px;font-variant-numeric:tabular-nums}#epl small:first-child{width:20px}
+#epl button[aria-current=true],#epl button[aria-current=true] small{color:var(--ink);font-weight:600}
+form{display:grid;gap:14px;padding-bottom:20px}label{font-size:14px;color:var(--soft)}input{display:block;width:100%;min-height:50px;margin-top:6px;padding:10px 16px;border:1px solid #474f54;border-radius:12px;background:var(--card);color:var(--ink);font-size:16px}input::placeholder{color:#7d8589}
+#msg{font-size:14px;color:var(--ink)}#msg:empty{display:none}#del{margin-top:18px;color:var(--soft)}
+</style>
+</head>
+<body>
+<header>
+<svg viewBox="0 0 400 300" preserveAspectRatio="xMidYMid slice" role="img" aria-label="The moon over misty mountains and a still lake">
+<defs>
+<linearGradient id="sky" x2="0" y2="1"><stop stop-color="#0b0d10"/><stop offset=".62" stop-color="#2a3035"/><stop offset="1" stop-color="#4a5256"/></linearGradient>
+<radialGradient id="halo"><stop stop-color="#dfe2de" stop-opacity=".42"/><stop offset=".35" stop-color="#b9c1c2" stop-opacity=".14"/><stop offset="1" stop-color="#b9c1c2" stop-opacity="0"/></radialGradient>
+<linearGradient id="moon" x2="1" y2="1"><stop stop-color="#f4f1e8"/><stop offset="1" stop-color="#a9aca8"/></linearGradient>
+<linearGradient id="m1" x2="0" y2="1"><stop stop-color="#3b4246"/><stop offset="1" stop-color="#5a6366"/></linearGradient>
+<linearGradient id="m2" x2="0" y2="1"><stop stop-color="#262b2f"/><stop offset="1" stop-color="#454d51"/></linearGradient>
+<linearGradient id="m3" x2="0" y2="1"><stop stop-color="#14171a"/><stop offset="1" stop-color="#24292c"/></linearGradient>
+<linearGradient id="lake" x2="0" y2="1"><stop stop-color="#3a4145"/><stop offset=".5" stop-color="#171b1e"/><stop offset="1" stop-color="#0c0e10"/></linearGradient>
+<linearGradient id="mist" x2="0" y2="1"><stop stop-color="#8b9497" stop-opacity="0"/><stop offset=".5" stop-color="#8b9497" stop-opacity=".3"/><stop offset="1" stop-color="#8b9497" stop-opacity="0"/></linearGradient>
+</defs>
+<path d="M0 0h400v300H0z" fill="url(#sky)"/>
+<g fill="#cfd3d1"><circle cx="58" cy="38" r=".8"/><circle cx="104" cy="70" r=".6"/><circle cx="146" cy="26" r=".7"/><circle cx="196" cy="52" r=".6"/><circle cx="338" cy="30" r=".8"/><circle cx="366" cy="84" r=".6"/><circle cx="84" cy="98" r=".5"/><circle cx="222" cy="20" r=".5"/></g>
+<circle cx="272" cy="78" r="110" fill="url(#halo)"/><circle cx="272" cy="78" r="23" fill="url(#moon)"/><g fill="#8f9492" opacity=".35"><ellipse cx="265" cy="72" rx="6" ry="5"/><ellipse cx="279" cy="84" rx="5" ry="4"/><circle cx="277" cy="68" r="2.4"/></g>
+<path d="M0 156 34 134 58 146 98 104 122 126 142 114 186 152 222 130 258 158 300 118 326 140 352 122 400 160V206H0z" fill="url(#m1)"/><path d="M98 104 122 126 112 128 104 142 96 124 84 132z" fill="#6d7679" opacity=".5"/><path d="M300 118 326 140 312 138 304 150 298 132 288 138z" fill="#6d7679" opacity=".5"/>
+<path d="M0 140h400v52H0z" fill="url(#mist)"/>
+<path d="M0 176 40 160 82 180 132 154 176 184 230 172 284 186 334 160 372 176 400 166V212H0z" fill="url(#m2)"/><path d="M0 172h400v40H0z" fill="url(#mist)"/>
+<path d="M0 206h400v94H0z" fill="url(#lake)"/>
+<g stroke="#e6e5de" stroke-linecap="round"><path d="M256 214h32M263 220h26" opacity=".55"/><path d="M252 227h36M262 235h30" opacity=".34"/><path d="M248 245h34M264 256h32" opacity=".18"/></g>
+<path d="M0 194q34-8 68 4t74 8q-30 6-70 7T0 218z" fill="url(#m3)"/>
+<path d="M61 200c1-20 0-34 1-56l3 0c0 22 1 38 3 56z" fill="#0e1113"/><g fill="none" stroke="#0e1113" stroke-linecap="round"><path d="M63 172q-14-8-22-24M63 160q12-6 18-20M63 150q-8-10-9-22M64 146q5-10 4-24" stroke-width="2"/><path d="M50 159q-10 0-17-6M46 154q0-9-3-15M74 151q9 0 16-6M78 146q0-9 4-15M57 137q-6-3-10-9M67 133q5-5 11-7M56 134q2-7 0-12" stroke-width="1.1"/></g>
+</svg>
+</header>
+<main>
+<div id="player"><div id="yt"></div></div>
+<p id="err" role="status" hidden></p>
+<section id="ask" hidden><h2>Where did you stop?</h2><p id="guess"></p>
+<div class="row"><button id="m5">−5 min</button><button id="p5">+5 min</button></div>
+<div class="row" id="epRow"><button id="ePrev">Episode before</button><button id="eNext">Next episode</button></div>
+<button id="ok">Save this spot</button>
+<div class="row"><button id="nope">I didn't listen</button></div></section>
+<p id="who"></p><h1 id="title"></h1><div class="bar"><i id="fill"></i></div><p id="where"></p>
+<div class="row" id="backup">
+<a class="btn" id="app" href="https://www.youtube.com/" target="_blank" rel="noopener"><svg width="19" height="14" viewBox="0 0 19 14" aria-hidden="true"><rect width="19" height="14" rx="4" fill="#b9bfc0"/><path d="M7.5 4v6l5-3z" fill="#0c0e10"/></svg>YouTube app</a>
+<a class="btn" id="audio" href="https://yt.chocolatemoo53.com/" target="_blank" rel="noopener"><svg width="17" height="16" viewBox="0 0 17 16" fill="none" stroke="#b9bfc0" stroke-width="1.8" stroke-linecap="round" aria-hidden="true"><path d="M1.5 11V8a7 7 0 0 1 14 0v3"/><path d="M3 10v4M14 10v4" stroke-width="3"/></svg>Audio only</a>
+</div>
+<details id="eps"><summary>Pick another episode</summary><button id="done">Mark this one finished</button><div id="epl"></div></details>
+<section id="lists"><h2>Playlists</h2><div id="pls"></div>
+<details id="addBox"><summary>Add a playlist</summary>
+<form id="add"><label>Name<input id="fName" autocomplete="off" placeholder="Dr Jasem"></label><label>YouTube link<input id="fUrl" inputmode="url" autocomplete="off" placeholder="https://www.youtube.com/playlist?list=…"></label><button>Save playlist</button><p id="msg" role="status"></p></form></details>
+<button id="del" hidden>Remove this playlist</button></section>
+</main>
+<script>
+// Episode: [video id, title, length]
+const P={
+heart:{who:'Abu Taymiyyah',name:'Heart softening reminders',list:'PLhxpppZi05BMBbZFh3ZcZwnmfG4fgyAs_',eps:[
+['kpDknCdBgvY','Being humble and the trait of arrogance','1:02:38'],['pspS72cUQhI','Surah Yusuf like never heard before','2:18:18'],['qUCKBXfisqE','We have to learn to say no','53:15'],['F6W1DTAu6xU','Cheating husbands and free mixing','1:26:03'],['PViv63Gylmc','7 commandments to a successful marriage','1:48:05'],['hDBtNaYZ0-4','21 gems from the one who killed 99','1:23:31'],['0A7iVBDR2sw','7 reasons for punishment in the grave','1:18:16'],['AzhlvpRFbpM','Depression amongst famous personalities','46:57'],['kiX6sJztmkc','Traits of men, Surat Tawbah 107-111','24:39'],['XPYBqLymNWc','He left haram for Allah','8:33'],['bNXkHVVyy4Q','Stories of redemption: the man who killed 100','1:06:13'],['MGj4c28FtgY','From wearing niqab to zina','13:20'],['dzJ9dbP7Yh4','Sincerity and how the Salaf hid their deeds','56:28'],['MJVNOBpO9Cs','7 ways to attain khushoo in salat','1:02:11'],['JYlFeos-u7E','Spiritual sickness and the cure, part 1','1:11:08'],['bUwrLDiMRI8','Spiritual sickness and the cure, part 2','51:50'],['dg000A67OjY','Ali Banat, Muhammad Ali and death','9:20'],['VWiSzDCo2cM','Finsbury Park and Grenfell reminder','3:19']]},
+names:{who:'Hisham Abu Yusuf',name:'Names of Allah',list:'PLSFZjjKC3qPYGLinbi1XurRSC3izxodtC',eps:[
+['7LyoBs9SCYc','Introduction: Allah','42:54'],['ppmkzGH3aNY','The Master & Nurturer','48:37'],['4L17YYmufCA','The Living, The Maintainer','52:14'],['Q0JxpvhMPas','The Most Merciful','47:41'],['k3pHcxYqQpA','The Forgiving','51:46'],['sVxq43U9n1g','The King & The Owner','58:02'],['2ZQT8HGEPu0','The Most Knowledgeable','35:26'],['GqcyMdMM71E','The Watchful Protector','40:16'],['178ucuKIAnw','All Powerful','58:38'],['Xry5B7lWq3Q','The Protective Guardian','56:17'],['YKOAqJNKANw','The Creator & Originator','39:53'],['z7bubS0x8Zc','The Independent','46:22'],['px75SrI9V04','The Undefeatable & All-Wise','44:26'],['s4cHfJDjafs','The Ultimate Provider','44:31'],['Vk5l1iGT0ik','The Subtle & All-Aware','37:18'],['c5KjwJxYx1k','The Powerful & Firm','45:54'],['WbJdApGJT7k','The Real (Al-Haqq)','48:55'],['MbaVjlVcvzE','The Near & Responsive','52:05'],['jf07u1nXfxw','The Guide','50:15'],['RXqyDJ6C5dI','The Appreciative & Tolerant','49:29'],['VLMdZm-X014','The Gift-Giver & Opener','41:24'],['ZWYrPWahPx0','The Limitless in Favour','42:35'],['w7cNRXMKyC8','The Perfect & Source of Peace','44:42'],['LVU0FMYOnB4','The Generous, Honourable and Majestic','57:06'],['ECWjt4xwUcY','The Loving','53:11'],['aOsjzglilS4','The Greatest','48:27'],['kAanOftzW9s','The Majestic & Most High','52:03'],['ZXFI7VRxYwU','The Compeller','51:25'],['P6KpYgWAxPc','The Giver of Safety','48:24'],['73Pp_bHeoVI','The First, Last, One & Only','49:16'],['wBFip8eVrBw',"Finale: living with Allah's Names",'52:55']]},
+tazk:{who:'Tazkiyah Project',name:'Hisham Abu Yusuf talks',list:'PLG5rEojaNHGEpSm4UO-XiDGg6RB3fwi71',eps:[
+['1B9IQANEl54','Wealth is a deception','13:30'],['2GlmE8hn_WU','Muslims and Christmas celebrations','15:32'],['WyaTEQLZK3s','Trusting Allah during difficult times','13:24'],['PIp_KZssYuo','The fastest way to destroy your doubts','19:34'],['uDXlnYaY_bw','The Islamic way to transform your life','36:29'],['R_MoZ87qfYU','What are you doing for your ummah?','10:39'],['h99WCzltBI8','The mindset to succeed as a Muslim','15:12'],['u4GFddHNlpY','Put an end to your phone addiction','11:59'],['_OfICr524Lg',"Consistent even when you don't feel like it",'8:57'],['hWv0JacVVVA','Lessons of Surah Al-Kahf','14:09'],['OCPBQa0OSqA','Everything about Jannah','37:11'],['gWZDET5fIy8','What is wrong with the world today?','10:31'],['LtcqZVFCVI4',"Behind today's money, media and culture",'42:05'],['7zM3oRbsYW0','Certainty in a world of doubt','18:19'],['vrSf7brSEmQ','Why life feels so hard','14:03'],['fi32WOdQJYk','The truth about imaan','17:24'],['5O1-tNxk5hk','Poverty vs. provision','15:11'],['DrYOg84FpJs',"How to enjoy the Qur'an",'15:41'],['SvfLZWgYTow','Why you feel empty','40:48'],['zGHa2tySBl0','The psychology of Shaitan','36:21'],['9Yvk7HcUIak','Peace and clarity in a distracted world','14:06'],['jciifKSlGdo','Overcoming fear, building courage','40:40'],['YX4eX73sN6c','Get your brain to concentrate','23:06'],['aK_0KZRS4zA','Raising righteous children','28:37'],['sBfRSMcRyeE','If you have multiple interests','13:17'],['JEkphb7xjtI','When everything feels out of control','22:47'],['whbZrA83Pjg','Unshakable in hard times','22:53'],['pdHDz990mVA',"The Prophet's wealth",'30:06'],['kjLeIkMZCbo','Why you feel anxious, and finding calm','28:40'],['jCfTtUaPkb4','The generosity of the Prophet','31:15'],['0WAbLP--6mo','Islamic financial literacy','24:25'],['mZHP8lT0Cmc','Find your purpose in life','9:49'],['HV41h_0GgLM','Secrets of Suratul Fatiha','17:40'],['BdkjtnzNE1c','The only way to change your life','12:48'],['aXQMNDGsxRU','Win friends the Islamic way','16:44'],['cH9ns-6pndQ','Overcoming anxiety and overthinking','31:32']]},
+otmf:{who:'One True Message Foundation',name:'Street dawah',list:'PL194l4PIx6pq5lamYCTLd00J9mCarcX9w',eps:[
+['FUW_7PZ_erw','After claiming Jesus is Muslim','9:14'],['hURt0J0_WDo','Is this the Quran!?','17:20'],['yPyRVYG-y1A','Quran reaction: British musician','47:01'],['Ue6_8rgMTwM','Dawah interrupted','6:30'],['1QPnt5GByFo','Challenge: convince me the Quran is from Allah','20:50'],['cL619x90Wj0','Who knows more about Jesus?','18:59'],['hAqGb7D4xgk','Did Jesus ever say he was God?','39:05'],['zeBUe7U_MTQ','What do you know about Islam?','16:09'],['gUVHJBkPzsw',"A pastor's son asks",'25:04'],['NqXn_U-2cU4','Who created God? Surprise ending','16:35'],['rte3Zl9FEuU','Friends become Muslim together','7:13'],['LErZxCQTPU0','Amazed by the Quran','4:58'],['TLDcxRqK29U','He learns about Islam and converts','20:20'],['FRoQAPDz6b4','Dialogue with Norwegian Christians','30:31'],['u5YrSjVekwA','Can God make mistakes?','29:05'],['N7ZQnHUflR8','Serious doubts about Christianity','17:48'],['45n1tFfw4Ko','Why are Muslims so committed?','7:12'],['fgjJ3Qezf3w','Salvation in Islam','25:10'],['0mLQxFQkE9o','Hearing the Quran for the first time','10:07'],['9x8YzZL6uRQ',"The most 'Muslim' Christian",'8:37'],['32PtFB7Z5kI','Would you sell your eyes?','20:24'],['nolDTC6weBI','He opens his heart to Islam','44:15'],['dJaPV5XB-2I','I want to become Muslim, but…','22:38'],['c-SXS_7DtXc','Prove Islam is the only true religion','15:21'],['rvFntlAEMjc','Who created God?!','18:31']]}
+};
+const $=i=>document.getElementById(i),KEY='playlist-tracker-app',
+sec=s=>s.split(':').reduce((a,b)=>a*60+ +b,0),
+clock=t=>{t=Math.max(0,Math.round(t));const h=t/3600|0,m=(t%3600)/60|0,s=String(t%60).padStart(2,'0');return h?h+':'+String(m).padStart(2,'0')+':'+s:m+':'+s};
+// pos[playlist] = {i: episode, t: seconds}; mine = playlists Ali added; run = a backup player was opened.
+let S={cur:'names',pos:{},mine:{},run:null},guess=null,yt=null,loaded=null,playing=false;
+try{S={...S,...JSON.parse(localStorage.getItem(KEY)||'{}')}}catch{}
+const all=()=>({...P,...S.mine}),id=()=>all()[S.cur]?S.cur:'names',at=k=>S.pos[k]||{i:0,t:0},
+len=(k,i)=>{const e=all()[k].eps;return e&&e[i]?sec(e[i][2]):0},
+vid=(k,a)=>{const p=all()[k];return p.eps?p.eps[a.i][0]:a.v||p.v||''},
+store=()=>{try{localStorage.setItem(KEY,JSON.stringify(S))}catch{}};
+function save(){store();draw()}
+
+/* ---------- YouTube player: the main way, knows the exact second ---------- */
+function show(play){ // put the current playlist's saved spot in the player
+  $('err').hidden=true;if(!yt)return;
+  const k=id(),p=all()[k],a=at(k),t=Math.max(0,Math.floor(a.t-3));
+  loaded={k,i:a.i};playing=false;
+  if(p.eps||!p.list)yt[play?'loadVideoById':'cueVideoById']({videoId:vid(k,a),startSeconds:t});
+  else yt[play?'loadPlaylist':'cuePlaylist']({listType:'playlist',list:p.list,index:a.i,startSeconds:t});
+}
+function track(){ // read the real position
+  if(!yt||!loaded||!playing||!all()[loaded.k])return;
+  const t=yt.getCurrentTime?.()||0,k=loaded.k,p=all()[k];if(t<1)return;
+  if(!p.eps){const d=yt.getVideoData?.()||{},i=yt.getPlaylistIndex?.();if(i>=0)loaded.i=i;
+    S.pos[k]={i:loaded.i,t:Math.round(t),v:d.video_id||'',title:d.title||'',len:Math.round(yt.getDuration?.()||0)}}
+  else S.pos[k]={i:loaded.i,t:Math.round(t)};
+  store();progress();
+}
+function onState(e){const s=e.data;
+  if(s===1){playing=true;if(S.run||guess){S.run=guess=null;drawAsk()}track();return}
+  if(s===2){track();playing=false;draw()}
+  if(s===0&&loaded){const k=loaded.k,p=all()[k];playing=false;
+    if(p?.eps){const more=loaded.i<p.eps.length-1;S.pos[k]={i:more?loaded.i+1:loaded.i,t:0};save();if(more&&k===id())show(true)}}}
+function onError(e){playing=false;const c=e.data;
+  $('err').textContent=c===101||c===150?"This video can't play inside other apps. Use one of the two buttons below.":c===100?'This video was removed or is private. Pick another episode.':"The player couldn't start. Try again, or use one of the two buttons below.";$('err').hidden=false}
+window.onYouTubeIframeAPIReady=()=>{new YT.Player('yt',{width:'100%',height:'100%',playerVars:{playsinline:1,rel:0,origin:location.origin},
+  events:{onReady:e=>{yt=e.target;show(false)},onStateChange:onState,onError}})};
+{const s=document.createElement('script');s.src='https://www.youtube.com/iframe_api';s.onerror=()=>{$('err').textContent="YouTube didn't load. Check your internet, then open the app again.";$('err').hidden=false};document.head.append(s)}
+setInterval(track,60000); // Ali: once a minute; pausing, leaving the app and switching also save
+addEventListener('pagehide',track);
+
+/* ---------- Screen ---------- */
+function progress(){const k=id(),p=all()[k],a=at(k),e=p.eps&&p.eps[a.i],L=e?len(k,a.i):a.len||0;
+  $('where').textContent=(e?'Episode '+(a.i+1)+' of '+p.eps.length+' · ':p.list?'Episode '+(a.i+1)+' · ':'')+(a.t>5?'at '+clock(a.t)+(L?' of '+clock(L):''):'from the start'+(L?' · '+clock(L):''));
+  $('fill').style.width=(L?Math.min(100,a.t/L*100):0)+'%';links()}
+function links(){const k=id(),p=all()[k],a=at(k),v=vid(k,a),t=a.t>5?Math.floor(a.t-5):0,q=new URLSearchParams();
+  if(v)q.set('v',v);if(p.list)q.set('list',p.list);
+  const y=new URLSearchParams(q);if(t&&v)y.set('t',t+'s');
+  const path='www.youtube.com/'+(v?'watch?':'playlist?')+y;
+  // On Android this opens the YouTube app itself; without the app it falls back to the website.
+  $('app').href=/Android/i.test(navigator.userAgent)?'intent://'+path+'#Intent;scheme=https;package=com.google.android.youtube;S.browser_fallback_url='+encodeURIComponent('https://'+path)+';end':'https://'+path;
+  if(t&&v)q.set('t',t);q.set('listen','true');q.set('autoplay','1');
+  $('audio').href='https://yt.chocolatemoo53.com/'+(v?'watch?':'playlist?')+q}
+function draw(){const k=id(),p=all()[k],a=at(k),e=p.eps&&p.eps[a.i];
+  $('who').textContent=p.who?p.who+' · '+p.name:a.title?p.name:'Your playlist';$('title').textContent=e?e[1]:a.title||p.name;
+  progress();$('eps').hidden=!p.eps;$('del').hidden=!S.mine[k];
+  if(p.eps){$('epl').innerHTML=p.eps.map((x,i)=>`<button data-i="${i}" aria-current="${i===a.i}"><small>${i+1}</small><b></b><small>${x[2]}</small></button>`).join('');
+    $('epl').querySelectorAll('b').forEach((b,i)=>b.textContent=p.eps[i][1])}
+  $('pls').replaceChildren(...Object.entries(all()).map(([n,q])=>{const b=document.createElement('button'),s=document.createElement('span'),z=at(n);
+    b.className='pl';b.setAttribute('aria-pressed',n===k);b.textContent=q.who||q.name;
+    s.textContent=q.eps?q.name+' · episode '+(z.i+1)+' of '+q.eps.length:'at '+clock(z.t);b.append(s);
+    if(q.eps){const w=document.createElement('div'),f=document.createElement('i');w.className='bar';f.style.width=(z.i/q.eps.length*100)+'%';w.append(f);b.append(w)}
+    b.onclick=()=>{track();S.cur=n;S.run=guess=null;drawAsk();save();show(false);scrollTo({top:0,behavior:'smooth'})};return b}))}
+
+/* ---------- Backups: they can't be tracked, so guess from the clock and let Ali correct it ---------- */
+function out(){track();try{yt?.pauseVideo?.()}catch{}playing=false;links();
+  const k=id(),a=at(k);S.run={k,i:a.i,t:a.t,at:Date.now()};guess=null;drawAsk();store()}
+$('app').onclick=$('audio').onclick=out;
+function estimate(r){let i=r.i,t=r.t+Math.min(10800,(Date.now()-r.at)/1000);const p=all()[r.k];
+  if(p.eps){while(i<p.eps.length-1&&t>=len(r.k,i)){t-=len(r.k,i);i++}t=Math.min(t,len(r.k,i))}return{k:r.k,i,t}}
+function drawAsk(){$('ask').hidden=!guess;if(!guess)return;const p=all()[guess.k];
+  $('guess').textContent=(p.eps?(guess.i+1)+'. '+p.eps[guess.i][1]:at(guess.k).title||p.name)+', around '+clock(guess.t);$('epRow').hidden=!p.eps}
+function back(){const r=S.run;if(!r||guess)return;if(!all()[r.k]){S.run=null;return}if(Date.now()-r.at<45000)return;guess=estimate(r);drawAsk();scrollTo({top:0})}
+const move=(d,n)=>{const p=all()[guess.k];if(n&&p.eps){guess.i=Math.min(p.eps.length-1,Math.max(0,guess.i+n));guess.t=0}
+  else{guess.t=Math.max(0,guess.t+d);if(p.eps)guess.t=Math.min(guess.t,len(guess.k,guess.i))}drawAsk()};
+$('m5').onclick=()=>move(-300);$('p5').onclick=()=>move(300);$('ePrev').onclick=()=>move(0,-1);$('eNext').onclick=()=>move(0,1);
+$('ok').onclick=()=>{const k=guess.k,p=all()[k];let{i,t}=guess;if(p.eps&&i<p.eps.length-1&&t>=len(k,i)-20){i++;t=0}
+  S.pos[k]={...at(k),i,t:Math.round(t)};S.cur=k;S.run=guess=null;drawAsk();save();show(false)};
+$('nope').onclick=()=>{S.run=guess=null;drawAsk();save()};
+addEventListener('visibilitychange',()=>document.hidden?track():back());addEventListener('focus',back);
+
+/* ---------- Episodes and playlists ---------- */
+const jump=(i,play)=>{const k=id();playing=false;S.pos[k]={i,t:0};S.run=guess=null;drawAsk();$('eps').open=false;save();show(play);scrollTo({top:0,behavior:'smooth'})};
+$('done').onclick=()=>jump((at(id()).i+1)%all()[id()].eps.length,false);
+$('epl').onclick=e=>{const b=e.target.closest('button');if(b)jump(+b.dataset.i,true)};
+$('add').onsubmit=e=>{e.preventDefault();const u=$('fUrl').value,n=$('fName').value.trim(),
+  l=(u.match(/[?&]list=([\w-]+)/)||[])[1]||'',v=(u.match(/(?:[?&]v=|youtu\.be\/)([\w-]{11})/)||[])[1]||'';
+  if(!n||!(l||v)){$('msg').textContent=n?'That link has no playlist or video in it.':'Give it a name first.';return}
+  track();const k='m'+Date.now();S.mine[k]={name:n.slice(0,60),list:l,v:l?'':v};S.cur=k;S.run=guess=null;drawAsk();$('add').reset();$('msg').textContent='';$('addBox').open=false;save();show(false);scrollTo({top:0,behavior:'smooth'})};
+$('del').onclick=()=>{const k=id();if(!confirm('Remove "'+all()[k].name+'" and its saved spot?'))return;playing=false;delete S.mine[k];delete S.pos[k];S.cur='names';S.run=guess=null;drawAsk();save();show(false)};
+draw();back();
+if('serviceWorker'in navigator)navigator.serviceWorker.register('sw.js').catch(()=>{});
+navigator.storage?.persist?.().catch(()=>{}); // ask the browser not to clean up the saved spots by itself
+</script>
+</body>
+</html>
